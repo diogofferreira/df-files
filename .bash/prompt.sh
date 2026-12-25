@@ -20,8 +20,8 @@ _prompt() {
 
         # Compute how many commits local branch is ahead/behind of remote branch.
         local stat="$(git status --porcelain --branch | grep '^##' | grep -o '\[.\+\]$')"
-        local aheadN="$(echo $stat | grep -o 'ahead \d\+' | grep -o '\d\+')"
-        local behindN="$(echo $stat | grep -o 'behind \d\+' | grep -o '\d\+')"
+        local aheadN="$(echo $stat | grep -oP 'ahead \d\+' | grep -oP '\d\+')"
+        local behindN="$(echo $stat | grep -oP 'behind \d\+' | grep -oP '\d\+')"
         [ -n "$aheadN" ] && marks+=" $GIT_PUSH_SYMBOL$aheadN"
         [ -n "$behindN" ] && marks+=" $GIT_PULL_SYMBOL$behindN"
 
