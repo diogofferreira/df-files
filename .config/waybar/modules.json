@@ -1,25 +1,22 @@
 {
     "custom/power": {
         "format": "",
-        "on-click": "wlogout --protocol layer-shell",
+        "on-click": "wlogout --protocol layer-shell -b 5 -T 400 -B 400",
         "tooltip": false
     },
 
-
-    "custom/lock_screen": {
-        "format": "",
-        "on-click": "swaylock --clock --effect-blur 7x5 --screenshots",
-        "tooltip": false
-    },
 
     "hyprland/workspaces": {
-        "on-click": "activate",
         "disable-scroll": true,
         "all-outputs": true,
-        "show-special": true,
         "persistent-workspaces": {
             "*": [ 1, 2, 3],
         },
+    },
+
+    "group/hardware": {
+        "orientation": "horizontal",
+        "modules": ["cpu", "memory", "disk", "temperature"]
     },
 
     "wlr/taskbar": {
@@ -36,7 +33,7 @@
 
     "tray": {
         "icon-size": 20,
-        "spacing": 20
+        "spacing": 12
     },
 
     "cpu": {
@@ -72,23 +69,18 @@
     },
 
     "temperature": {
-        "thermal-zone": 7,
-        "hwmon-path": "/sys/devices/platform/coretemp.0/hwmon/hwmon5/temp1_input",
+        "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+        "input-filename": "temp1_input",
         "format": " {temperatureC}°C",
         "format-alt-click": "click-right",
         "format-alt": " {temperatureC}°C",
-        "critical-threshold": 70,
+        "critical-threshold": 85,
         "format-critical": " {temperatureC}°C",
     },
 
     "battery": {
         "bat": "BAT0",
         "adapter": "AC",
-        "states": {
-            "good": 95,
-            "warning": 30,
-            "critical": 20
-        },
         "format": "{icon} {capacity}%",
         "format-charging": " {capacity}%",
         "format-plugged": " {capacity}%",
@@ -184,7 +176,7 @@
 
     "clock": {
         "timezone": "Europe/Lisbon",
-        "format": " {:%H:%M}",
+        "format": " {:%a %d %b  %H:%M}",
         "tooltip": true,
         "tooltip-format": " {:%A, %B %e %Y}",
         "on-click": "gsimplecal"

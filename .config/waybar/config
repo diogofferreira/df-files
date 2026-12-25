@@ -20,14 +20,9 @@
         "hyprland/workspaces"
 	],
     "modules-right": [
-        "battery",
+        "group/hardware",
         "pulseaudio",
-        "cpu",
-        "memory",
-        "disk",
-        "temperature",
-        //"network",
-        "custom/lock_screen",
+        "battery",
         "custom/power"
 	]	
 }
