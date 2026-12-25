@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Try wallpapers live on the desktop and keep one.
+#
+#   pick-wallpaper                    try the images in ~/Pictures/Wallpapers
+#   pick-wallpaper IMAGE|FOLDER ...   try those instead
+#
+# Runs in a small floating window that stays on top in every workspace. Nothing is kept
+# until Enter: leaving in any other way brings the previous wallpaper back.
+set -euo pipefail
+
+default_dir="$HOME/Pictures/Wallpapers"
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/set-wallpaper/current"
+colors="${XDG_CACHE_HOME:-$HOME/.cache}/wal/colors.json"
+setter="$HOME/.local/bin/set-wallpaper"
+
+collect_images() {
+    local path
+    for path in "$@"; do
+        if [[ -d "$path" ]]; then
+            find -L "$(realpath -- "$path")" -maxdepth 1 -type f \
+                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort
+        elif [[ -f "$path" ]]; then
+            realpath -- "$path"
+        else
+            echo "pick-wallpaper: not found: $path" >&2
+            return 1
+        fi
+    done
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    sed -n '2,8s/^# \{0,1\}//p' "$0"
+    exit 0
+fi
+
+if [[ "${1:-}" != "--ui" ]]; then
+    [[ $# -gt 0 ]] || set -- "$default_dir"
+    list="$(collect_images "$@")"
+    [[ -n "$list" ]] || { echo "pick-wallpaper: no images in: $*" >&2; exit 1; }
+    mapfile -t images <<<"$list"
+    # Own window, detached from the terminal that started it
+    setsid -f kitty --class wallpaper-picker --title "Wallpaper picker" \
+        -o confirm_os_window_close=0 -o window_padding_width=14 -o font_size=12 \
+        "$0" --ui "${images[@]}" >/dev/null 2>&1
+    exit 0
+fi
+
+shift
+images=("$@")
+original="$(cat "$state_file" 2>/dev/null || true)"
+applied="$original"
+kept=false
+index=0
+message=""
+desktop_from=""
+
+# setsid: closing the window must not kill set-wallpaper halfway
+apply() {
+    [[ "$1" != "$applied" ]] || return 0
+    if setsid -w "$setter" "$1" >/dev/null 2>&1; then
+        applied="$1"
+    else
+        message="Could not apply this image"
+    fi
+}
+
+on_exit() {
+    trap '' HUP TERM INT
+    if [[ "$kept" == false && -n "$original" ]]; then apply "$original"; fi
+    printf '\e[?25h' 2>/dev/null || true
+}
+trap on_exit EXIT
+trap 'exit 1' HUP TERM INT
+
+focus_workspace() { hyprctl dispatch "hl.dsp.focus({ workspace = \"$1\" })" >/dev/null; }
+
+# Jump to an empty workspace to see only the wallpaper, and back
+toggle_desktop() {
+    if [[ -z "$desktop_from" ]]; then
+        desktop_from="$(hyprctl activeworkspace -j | jq -r .id)"
+        focus_workspace empty
+    else
+        focus_workspace "$desktop_from"
+        desktop_from=""
+    fi
+}
+
+swatches() {
+    local hex
+    while read -r hex; do
+        printf '\e[48;2;%d;%d;%dm      \e[0m' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}"
+    done < <(jq -r '.colors | .color1, .color2, .color3, .color4, .color5, .color6, .color7' "$colors")
+}
+
+draw() {
+    local name="${images[index]##*/}"
+    printf '\e[?25l\e[2J\e[H'
+    printf '\e[1m%s\e[0m  \e[90m%d/%d\e[0m\n\n' "${name%.*}" "$((index + 1))" "${#images[@]}"
+    swatches
+    printf '\n\n\e[1mLeft/Right\e[0m change    \e[1mD\e[0m empty desktop\n'
+    printf '\e[1mEnter\e[0m keep it        \e[1mEsc\e[0m cancel'
+    if [[ -n "$message" ]]; then printf '\n\n\e[31m%s\e[0m' "$message"; fi
+    message=""
+}
+
+# Start on the current wallpaper if it is one of them
+for i in "${!images[@]}"; do
+    if [[ "${images[i]}" == "$original" ]]; then index=$i; fi
+done
+
+while true; do
+    apply "${images[index]}"
+    draw
+    # Drop keys pressed while the wallpaper was changing
+    while read -rsn1 -t 0.01 _; do :; done
+    IFS= read -rsn1 key || exit 1
+    if [[ "$key" == $'\e' ]]; then
+        rest=""
+        IFS= read -rsn2 -t 0.05 rest || true
+        key+="$rest"
+    fi
+    case "$key" in
+        $'\e[C' | $'\eOC' | n | ' ') index=$(((index + 1) % ${#images[@]})) ;;
+        $'\e[D' | $'\eOD' | p) index=$(((index - 1 + ${#images[@]}) % ${#images[@]})) ;;
+        [1-9]) if ((key <= ${#images[@]})); then index=$((key - 1)); fi ;;
+        d | D) toggle_desktop ;;
+        '')
+            # Never "keep" an image that failed to apply
+            if [[ "$applied" == "${images[index]}" ]]; then kept=true; exit 0; fi
+            ;;
+        $'\e' | q) exit 0 ;;
+    esac
+done

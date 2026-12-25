@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Pywal
+Comment=Adwaita with folders in the pywal accent colour
+Inherits=Adwaita,hicolor
+Directories=places
+
+[places]
+Context=Places
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable

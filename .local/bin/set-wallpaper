@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Set the wallpaper and regenerate the whole desktop palette from it.
+#
+#   set-wallpaper IMAGE      apply IMAGE and remember it
+#   set-wallpaper --restore  show the remembered wallpaper (used at login)
+set -euo pipefail
+
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/set-wallpaper/current"
+wal_cache="${XDG_CACHE_HOME:-$HOME/.cache}/wal"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+die() {
+    echo "set-wallpaper: $*" >&2
+    command -v notify-send >/dev/null && notify-send -u critical "Wallpaper" "$*" || true
+    exit 1
+}
+
+wait_for_daemon() {
+    for _ in {1..50}; do
+        awww query >/dev/null 2>&1 && return
+        sleep 0.1
+    done
+    die "awww-daemon is not running"
+}
+
+# Only build the palette (-n -s -t -e: no wallpaper, terminals, TTY or app reloads). Those are
+# done below: pywal would overwrite the fixed terminal colours set in kitty.conf.
+# A failure here leaves the current palette untouched.
+generate_palette() {
+    wal -q -n -s -t -e -a 80 -i "$1" 9>&- || die "pywal could not build a palette from $1"
+    xrdb -merge -quiet "$wal_cache/colors.Xresources" || true
+    apply_app_themes
+}
+
+# GTK caches themes by name, so each palette (and theme edit) gets its own name (a link to the Pywal theme).
+# The new name is what makes open apps reload their colours. Old links stay: they are tiny, and
+# an app still using one would lose its icons.
+apply_app_themes() {
+    local name dir
+    name="Pywal-$(cat "$wal_cache/colors.json" "$data_dir"/themes/Pywal/gtk-*/gtk.css \
+        "${XDG_CONFIG_HOME:-$HOME/.config}"/wal/templates/icons/*.svg | sha1sum | cut -c1-8)"
+    for dir in "$data_dir/themes" "$data_dir/icons"; do
+        ln -sfn Pywal "$dir/$name"
+    done
+    gsettings set org.gnome.desktop.interface gtk-theme "$name" || true
+    gsettings set org.gnome.desktop.interface icon-theme "$name" || true
+}
+
+[[ $# -eq 1 ]] || { echo "usage: set-wallpaper IMAGE | --restore" >&2; exit 2; }
+
+mkdir -p "$(dirname "$state_file")"
+# One change at a time: Waypaper can fire several in a row
+exec 9>"$state_file.lock"
+flock 9
+
+if [[ "$1" == "--restore" ]]; then
+    [[ -s "$state_file" ]] || die "no saved wallpaper"
+    image="$(<"$state_file")"
+    [[ -f "$image" ]] || die "saved wallpaper not found: $image"
+    wait_for_daemon
+    awww img "$image" 9>&-
+    # The palette is cached: apps starting at login already read the right colours
+    [[ "$(cat "$wal_cache/wal" 2>/dev/null)" == "$image" ]] || generate_palette "$image"
+    exit 0
+fi
+
+image="$(realpath -e -- "$1" 2>/dev/null)" || die "file not found: $1"
+[[ "$(file -b --mime-type -- "$image")" == image/* ]] || die "not an image: $image"
+
+wait_for_daemon
+generate_palette "$image"
+awww img --transition-type fade --transition-duration 1 "$image" 9>&-
+printf '%s\n' "$image" >"$state_file"
+
+# Reload whatever is running; a missing program is not an error
+hyprctl reload >/dev/null || true
+pkill -USR2 -x waybar || true
+pkill -USR1 -x kitty || true
+dunstctl reload || true

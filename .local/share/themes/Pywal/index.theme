@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Pywal
+Comment=Follows the pywal palette
+
+[X-GNOME-Metatheme]
+GtkTheme=Pywal
