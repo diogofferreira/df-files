@@ -26,14 +26,10 @@ font pango:monospace 8
 # X core fonts rendering does not support right-to-left and this being a bitmap
 # font, it doesn’t scale on retina/hidpi displays.
 
-# class                 border  backgr. text    indicator
-client.focused          #444444 #222222 #ffffff #2e9ef4
-client.focused_inactive #333333 #5f676a #ffffff #484e50
-client.unfocused        #333333 #222222 #888888 #292d2e
-client.urgent           #2f343a #900000 #ffffff #900000
-
-# start ckb-next daemon
-exec --no-startup-id ckb-next --background
+client.focused          #68cff5 #222222 #ffffff #2e9ef4 #68cff5
+client.focused_inactive #68cff5 #5f676a #ffffff #484e50 #68cff5
+client.unfocused        #68cff5 #222222 #888888 #292d2e #68cff5
+client.urgent           #68cff5 #900000 #ffffff #900000 #68cff5
 
 # Use Mouse+$mod to drag floating windows to their wanted position
 floating_modifier $mod
@@ -145,12 +141,12 @@ assign [class="Spotify"] 7
 for_window [class="Spotify"] move to workspace 7
 #assign [class="Google-chrome"] 8
 assign [class="Thunderbird"] 10
-assign [class="Slack"] 9
+assign [class="Microsoft Teams"] 9
 
 # set default monitors for each workspace
 workspace 1 output DP-1-2
 workspace 8 output DP-1-1
-workspace 9 output DP-3
+workspace 9 output HDMI-1
 
 # Focus workspace
 bindsym $mod+Tab workspace next
@@ -212,15 +208,21 @@ bindsym XF86AudioPrev exec dbus-send --print-reply --dest=org.mpris.MediaPlayer2
 # Take screenshot
 bindsym $mod+Shift+p exec import -window root ~/Images/screenshot.jpg
 
+# i3 gaps
+for_window [class=".*"] border pixel 1
+gaps inner 4
+gaps outer 4
+
 # Startup apps
 exec_always --no-startup-id ~/.fehbg
 exec_always --no-startup-id dunst
 exec --no-startup-id redshift
 exec_always --no-startup-id ~/.config/i3/polybar.sh
 exec thunderbird
-exec slack
+exec microsoft-teams
+exec --no-startup-id blueman-applet
 exec --no-startup-id nm-applet
-exec --no-startup-id feh --bg-scale ~/Pictures/bg.png
-exec --no-startup-id sh -c 'sleep 2; i3-msg "workspace 9; exec google-chrome-stable https://mail.google.com/ https://calendar.google.com/"'
+exec --no-startup-id feh --bg-scale ~/Pictures/bg.jpg
+exec_always --no-startup-id picom --config ~/.config/picom/picom.conf -b
 
 # vim:filetype=i3

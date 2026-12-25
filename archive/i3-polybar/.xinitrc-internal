@@ -1,3 +1,4 @@
-xrandr --output eDP-1 --mode 3840x2400 --dpi 200 --primary
+xrandr --output eDP-1 --mode 1920x1080 --primary
 
-exec i3
+#exec i3
+exec Hyprland
